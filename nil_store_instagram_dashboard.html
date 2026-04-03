@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NIL Store Instagram Analytics Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f4f5f7; color: #1a1a2e; }
+
+  header { background: #1a1a2e; color: white; padding: 20px 32px; display: flex; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+  header span { font-size: 13px; opacity: 0.6; }
+
+  .summary-bar { display: flex; gap: 16px; padding: 20px 32px; flex-wrap: wrap; }
+  .card { background: white; border-radius: 10px; padding: 16px 22px; flex: 1; min-width: 160px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); }
+  .card .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: #888; margin-bottom: 6px; }
+  .card .value { font-size: 24px; font-weight: 700; color: #1a1a2e; }
+  .card .sub { font-size: 12px; color: #aaa; margin-top: 3px; }
+
+  .controls { display: flex; gap: 12px; padding: 0 32px 16px; flex-wrap: wrap; align-items: center; }
+  .controls input { padding: 8px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; width: 240px; outline: none; }
+  .controls input:focus { border-color: #378ADD; }
+  .filter-btn { padding: 7px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 13px; cursor: pointer; background: white; transition: all 0.15s; }
+  .filter-btn:hover { border-color: #D85A30; color: #D85A30; }
+  .filter-btn.active { background: #D85A30; color: white; border-color: #D85A30; }
+  .count-label { font-size: 13px; color: #888; margin-left: auto; }
+
+  .table-wrap { padding: 0 32px 40px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.07); font-size: 13px; }
+  thead { background: #1a1a2e; color: white; }
+  th { padding: 12px 14px; text-align: left; font-weight: 600; font-size: 12px; letter-spacing: 0.3px; white-space: nowrap; cursor: pointer; user-select: none; }
+  th:hover { background: #2a2a4e; }
+  th .sort-arrow { display: inline-block; margin-left: 4px; opacity: 0.4; font-size: 10px; }
+  th.sorted-asc .sort-arrow::after { content: "▲"; opacity: 1; }
+  th.sorted-desc .sort-arrow::after { content: "▼"; opacity: 1; }
+  th:not(.sorted-asc):not(.sorted-desc) .sort-arrow::after { content: "⇅"; }
+  th.sorted-asc .sort-arrow, th.sorted-desc .sort-arrow { opacity: 1; color: #378ADD; }
+  td { padding: 10px 14px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #fafbff; }
+
+  .rank { color: #aaa; font-size: 12px; font-weight: 600; width: 32px; }
+  .acct-name { font-weight: 600; color: #1a1a2e; }
+  .metric-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .metric-bar { height: 6px; border-radius: 3px; min-width: 2px; }
+  .bar-followers { background: #D85A30; }
+  .bar-views { background: #378ADD; }
+  .metric-val { font-size: 12px; color: #555; white-space: nowrap; min-width: 60px; }
+  .sparkline-cell { width: 100px; }
+  canvas.spark { display: block; }
+  .month-col { color: #666; text-align: right; }
+  .zero { color: #ccc; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>NIL Store — Instagram Analytics</h1>
+  <span>Sep 2025 – Mar 2026 &nbsp;·&nbsp; 130 Accounts</span>
+</header>
+
+<div class="summary-bar" id="summaryBar"></div>
+
+<div class="controls">
+  <input type="text" id="search" placeholder="Search account…" oninput="render()">
+  <button class="filter-btn" id="activeBtn" onclick="toggleActive()">Active Only</button>
+  <span class="count-label" id="countLabel"></span>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead id="thead"></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<script>
+const RAW = [{"account": "anteaters.nil.store", "followers": 0, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "appstate.nil.store", "followers": 40, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "arizona.nil.store", "followers": 134, "Sep 2025": 0, "Oct 2025": 2809, "Nov 2025": 0, "Dec 2025": 7251, "Jan 2026": 159, "Feb 2026": 241, "Mar 2026": 20930, "total_views": 31390}, {"account": "arizonastate.nil.store", "followers": 697, "Sep 2025": 71544, "Oct 2025": 147569, "Nov 2025": 28936, "Dec 2025": 0, "Jan 2026": 111, "Feb 2026": 25205, "Mar 2026": 1668, "total_views": 275033}, {"account": "arkansas.nil.store", "followers": 1265, "Sep 2025": 75766, "Oct 2025": 105751, "Nov 2025": 116188, "Dec 2025": 125935, "Jan 2026": 105315, "Feb 2026": 71451, "Mar 2026": 101636, "total_views": 702042}, {"account": "auburn.nil.store", "followers": 427, "Sep 2025": 0, "Oct 2025": 294, "Nov 2025": 1036, "Dec 2025": 2767, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 66, "total_views": 4163}, {"account": "baylor.nil.store", "followers": 614, "Sep 2025": 5472, "Oct 2025": 1604, "Nov 2025": 520, "Dec 2025": 264, "Jan 2026": 3783, "Feb 2026": 21714, "Mar 2026": 246, "total_views": 33603}, {"account": "belmont.nil.store", "followers": 0, "Sep 2025": 26939, "Oct 2025": 23869, "Nov 2025": 84677, "Dec 2025": 43308, "Jan 2026": 26212, "Feb 2026": 21020, "Mar 2026": 13187, "total_views": 239212}, {"account": "bethel.nil.store", "followers": 0, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "billikens.nil.store", "followers": 899, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 51228, "Mar 2026": 241828, "total_views": 293056}, {"account": "boisestate.nil.store", "followers": 526, "Sep 2025": 64784, "Oct 2025": 21672, "Nov 2025": 42233, "Dec 2025": 1175, "Jan 2026": 6976, "Feb 2026": 1918, "Mar 2026": 232, "total_views": 138990}, {"account": "buffalo.nil.store", "followers": 576, "Sep 2025": 100998, "Oct 2025": 10582, "Nov 2025": 1748, "Dec 2025": 10015, "Jan 2026": 4423, "Feb 2026": 0, "Mar 2026": 100, "total_views": 127866}, {"account": "cal.nil.store", "followers": 95, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "campus.ink", "followers": 10328, "Sep 2025": 78197, "Oct 2025": 50062, "Nov 2025": 6734, "Dec 2025": 12706, "Jan 2026": 10432, "Feb 2026": 33770, "Mar 2026": 13391, "total_views": 205292}, {"account": "cbu.nil.store", "followers": 200, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 26, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 1407, "total_views": 1433}, {"account": "colorado.nil.store", "followers": 1555, "Sep 2025": 44806, "Oct 2025": 37116, "Nov 2025": 34269, "Dec 2025": 17958, "Jan 2026": 32722, "Feb 2026": 11998, "Mar 2026": 6554, "total_views": 185423}, {"account": "creighton.nil.store", "followers": 819, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 69, "Dec 2025": 0, "Jan 2026": 1620, "Feb 2026": 4770, "Mar 2026": 118, "total_views": 6577}, {"account": "csusbnilstore", "followers": 70, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "dayton.nil.store", "followers": 409, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 1065, "Feb 2026": 745, "Mar 2026": 3300, "total_views": 5110}, {"account": "depaul.nil.store", "followers": 458, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 6855, "Feb 2026": 2088, "Mar 2026": 74, "total_views": 9017}, {"account": "drakenilstore", "followers": 112, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 21, "total_views": 21}, {"account": "duke.nil.store", "followers": 2778, "Sep 2025": 163252, "Oct 2025": 51955, "Nov 2025": 29703, "Dec 2025": 45631, "Jan 2026": 60936, "Feb 2026": 370808, "Mar 2026": 254749, "total_views": 977034}, {"account": "duquesne.nil.store", "followers": 579, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 115, "Jan 2026": 119, "Feb 2026": 0, "Mar 2026": 72, "total_views": 306}, {"account": "easternmichigan.nil.store", "followers": 538, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 100, "total_views": 100}, {"account": "ecu.nil.store", "followers": 672, "Sep 2025": 7047, "Oct 2025": 49439, "Nov 2025": 9284, "Dec 2025": 2528, "Jan 2026": 13962, "Feb 2026": 8085, "Mar 2026": 1903, "total_views": 92248}, {"account": "elonnilstore", "followers": 87, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "etsu.nil.store", "followers": 0, "Sep 2025": 14, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 14}, {"account": "fgcu.nil.store", "followers": 616, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 375, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 12, "total_views": 387}, {"account": "floridaatlanticnilstore", "followers": 61, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "floridanilstore", "followers": 4716, "Sep 2025": 132842, "Oct 2025": 282775, "Nov 2025": 198878, "Dec 2025": 162120, "Jan 2026": 205757, "Feb 2026": 198991, "Mar 2026": 856417, "total_views": 2037780}, {"account": "fresnostate.nil.store", "followers": 32, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "gcunilstore", "followers": 42, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "georgetown.nil.store", "followers": 630, "Sep 2025": 11723, "Oct 2025": 33683, "Nov 2025": 70149, "Dec 2025": 52554, "Jan 2026": 654, "Feb 2026": 0, "Mar 2026": 35, "total_views": 168798}, {"account": "georgia.tech.nil.store", "followers": 100, "Sep 2025": 7975, "Oct 2025": 0, "Nov 2025": 21, "Dec 2025": 344, "Jan 2026": 42, "Feb 2026": 0, "Mar 2026": 36, "total_views": 8418}, {"account": "gonzaga.nil.store", "followers": 176, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 115, "Jan 2026": 293, "Feb 2026": 480, "Mar 2026": 464, "total_views": 1352}, {"account": "gs.nil.store", "followers": 526, "Sep 2025": 19873, "Oct 2025": 7937, "Nov 2025": 26648, "Dec 2025": 1260, "Jan 2026": 3045, "Feb 2026": 2435, "Mar 2026": 4918, "total_views": 66116}, {"account": "hofstra.nil.store", "followers": 0, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "hopkins.nil.store", "followers": 320, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 55, "Dec 2025": 73, "Jan 2026": 124, "Feb 2026": 21062, "Mar 2026": 80, "total_views": 21394}, {"account": "houston.nil.store", "followers": 246, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 363, "Dec 2025": 0, "Jan 2026": 28, "Feb 2026": 0, "Mar 2026": 11969, "total_views": 12360}, {"account": "idaho.nil.store", "followers": 257, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 34, "Dec 2025": 0, "Jan 2026": 77, "Feb 2026": 0, "Mar 2026": 9493, "total_views": 9604}, {"account": "illinois.nil.store", "followers": 7297, "Sep 2025": 238658, "Oct 2025": 535205, "Nov 2025": 832012, "Dec 2025": 436622, "Jan 2026": 477133, "Feb 2026": 424919, "Mar 2026": 1298537, "total_views": 4243086}, {"account": "illinoisstatenilstore", "followers": 827, "Sep 2025": 108536, "Oct 2025": 39452, "Nov 2025": 32430, "Dec 2025": 265094, "Jan 2026": 56741, "Feb 2026": 1575, "Mar 2026": 33487, "total_views": 537315}, {"account": "indiana.nil.store", "followers": 4421, "Sep 2025": 231777, "Oct 2025": 391682, "Nov 2025": 593779, "Dec 2025": 526658, "Jan 2026": 825388, "Feb 2026": 37997, "Mar 2026": 49899, "total_views": 2657180}, {"account": "iowa.nil.store", "followers": 4439, "Sep 2025": 70596, "Oct 2025": 15705, "Nov 2025": 82413, "Dec 2025": 53733, "Jan 2026": 150636, "Feb 2026": 55538, "Mar 2026": 147500, "total_views": 576121}, {"account": "iowastate.nil.store", "followers": 1968, "Sep 2025": 91007, "Oct 2025": 77093, "Nov 2025": 69770, "Dec 2025": 157566, "Jan 2026": 52367, "Feb 2026": 76314, "Mar 2026": 58036, "total_views": 582153}, {"account": "jmunilstore", "followers": 82, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 12, "Dec 2025": 5971, "Jan 2026": 31, "Feb 2026": 0, "Mar 2026": 23, "total_views": 6037}, {"account": "kansas.nil.store", "followers": 69, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 16724, "total_views": 16724}, {"account": "kennesawstate.nil.store", "followers": 11, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "kentstate.nil.store", "followers": 59, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 10, "Dec 2025": 14, "Jan 2026": 19, "Feb 2026": 0, "Mar 2026": 17, "total_views": 60}, {"account": "kstatenilstore", "followers": 162, "Sep 2025": 1712, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 31, "Jan 2026": 51, "Feb 2026": 0, "Mar 2026": 43, "total_views": 1837}, {"account": "lindenwood.nil.store", "followers": 490, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 106, "total_views": 106}, {"account": "long.beach.state.nil.store", "followers": 113, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 28, "Dec 2025": 26, "Jan 2026": 37, "Feb 2026": 0, "Mar 2026": 42, "total_views": 133}, {"account": "louisville.nil.store", "followers": 2027, "Sep 2025": 245280, "Oct 2025": 178518, "Nov 2025": 187622, "Dec 2025": 103628, "Jan 2026": 32578, "Feb 2026": 141194, "Mar 2026": 190527, "total_views": 1079347}, {"account": "loyola.nil.store", "followers": 0, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "lsu.nil.store", "followers": 1933, "Sep 2025": 112208, "Oct 2025": 656534, "Nov 2025": 58267, "Dec 2025": 50894, "Jan 2026": 42169, "Feb 2026": 159971, "Mar 2026": 114155, "total_views": 1194198}, {"account": "maroonandorange.nil.store", "followers": 1104, "Sep 2025": 23620, "Oct 2025": 106755, "Nov 2025": 20766, "Dec 2025": 3181, "Jan 2026": 0, "Feb 2026": 48, "Mar 2026": 445, "total_views": 154815}, {"account": "marquette.nil.store", "followers": 1757, "Sep 2025": 92436, "Oct 2025": 11577, "Nov 2025": 36374, "Dec 2025": 50624, "Jan 2026": 32066, "Feb 2026": 37852, "Mar 2026": 28789, "total_views": 289718}, {"account": "maryland.nil.store", "followers": 1587, "Sep 2025": 53279, "Oct 2025": 181170, "Nov 2025": 154642, "Dec 2025": 31825, "Jan 2026": 208, "Feb 2026": 4576, "Mar 2026": 47296, "total_views": 472996}, {"account": "mercernilstore", "followers": 315, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 86, "Dec 2025": 65, "Jan 2026": 115, "Feb 2026": 0, "Mar 2026": 86, "total_views": 352}, {"account": "michigan.nil.store", "followers": 56, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 15234, "total_views": 15234}, {"account": "mississippistate.nil.store", "followers": 1568, "Sep 2025": 275433, "Oct 2025": 264092, "Nov 2025": 317095, "Dec 2025": 113765, "Jan 2026": 32910, "Feb 2026": 19695, "Mar 2026": 4742, "total_views": 1027732}, {"account": "mizzounilstore", "followers": 908, "Sep 2025": 9001, "Oct 2025": 5602, "Nov 2025": 3601, "Dec 2025": 73, "Jan 2026": 13799, "Feb 2026": 381, "Mar 2026": 117, "total_views": 32574}, {"account": "montananilstore", "followers": 136, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 27, "Dec 2025": 23, "Jan 2026": 45, "Feb 2026": 0, "Mar 2026": 43, "total_views": 138}, {"account": "msu.nil.store", "followers": 2060, "Sep 2025": 74644, "Oct 2025": 425592, "Nov 2025": 192924, "Dec 2025": 111646, "Jan 2026": 54081, "Feb 2026": 88243, "Mar 2026": 234268, "total_views": 1181398}, {"account": "mtsu.nil.store", "followers": 384, "Sep 2025": 1124, "Oct 2025": 9479, "Nov 2025": 10689, "Dec 2025": 14411, "Jan 2026": 7859, "Feb 2026": 10189, "Mar 2026": 5959, "total_views": 59710}, {"account": "ncstate.nil.store", "followers": 487, "Sep 2025": 2081, "Oct 2025": 31723, "Nov 2025": 3552, "Dec 2025": 1033, "Jan 2026": 2446, "Feb 2026": 2013, "Mar 2026": 504, "total_views": 43352}, {"account": "ndsu.nil.store", "followers": 833, "Sep 2025": 0, "Oct 2025": 1611, "Nov 2025": 93, "Dec 2025": 95, "Jan 2026": 184, "Feb 2026": 0, "Mar 2026": 2023, "total_views": 4006}, {"account": "nebraskanilstore", "followers": 2382, "Sep 2025": 565500, "Oct 2025": 82353, "Nov 2025": 67656, "Dec 2025": 145309, "Jan 2026": 186632, "Feb 2026": 72546, "Mar 2026": 299540, "total_views": 1419536}, {"account": "nevada.nil.store", "followers": 846, "Sep 2025": 8537, "Oct 2025": 47506, "Nov 2025": 251, "Dec 2025": 101, "Jan 2026": 2419, "Feb 2026": 9974, "Mar 2026": 668, "total_views": 69456}, {"account": "nil.store.byu", "followers": 97, "Sep 2025": 417, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 16311, "Feb 2026": 0, "Mar 2026": 187, "total_views": 16915}, {"account": "nil.store.clemson", "followers": 491, "Sep 2025": 40772, "Oct 2025": 95257, "Nov 2025": 13184, "Dec 2025": 52, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 60, "total_views": 149325}, {"account": "nil.store.fsu", "followers": 795, "Sep 2025": 1287, "Oct 2025": 1981, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 81, "total_views": 3349}, {"account": "nil.store.georgia", "followers": 105, "Sep 2025": 12320, "Oct 2025": 18359, "Nov 2025": 16264, "Dec 2025": 1544, "Jan 2026": 1060, "Feb 2026": 233, "Mar 2026": 1297, "total_views": 51077}, {"account": "nil.store.notre.dame", "followers": 89, "Sep 2025": 4498, "Oct 2025": 3435, "Nov 2025": 11021, "Dec 2025": 1770, "Jan 2026": 0, "Feb 2026": 859, "Mar 2026": 244, "total_views": 21827}, {"account": "nil.store.pennstate", "followers": 1279, "Sep 2025": 200558, "Oct 2025": 103056, "Nov 2025": 20268, "Dec 2025": 6373, "Jan 2026": 5117, "Feb 2026": 4903, "Mar 2026": 1413, "total_views": 341688}, {"account": "nil.store.pitt", "followers": 706, "Sep 2025": 38965, "Oct 2025": 75296, "Nov 2025": 103594, "Dec 2025": 20473, "Jan 2026": 22412, "Feb 2026": 24988, "Mar 2026": 5640, "total_views": 291368}, {"account": "nil.store.smu", "followers": 25, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 7, "Jan 2026": 13648, "Feb 2026": 0, "Mar 2026": 7, "total_views": 13662}, {"account": "nil.store.vanderbilt", "followers": 430, "Sep 2025": 10800, "Oct 2025": 55759, "Nov 2025": 78450, "Dec 2025": 47762, "Jan 2026": 24796, "Feb 2026": 19321, "Mar 2026": 57057, "total_views": 293945}, {"account": "nil.store___", "followers": 19664, "Sep 2025": 800314, "Oct 2025": 786911, "Nov 2025": 1434586, "Dec 2025": 1129653, "Jan 2026": 821266, "Feb 2026": 868767, "Mar 2026": 695842, "total_views": 6537339}, {"account": "northtexas.nil.store", "followers": 226, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 4100, "Dec 2025": 5931, "Jan 2026": 52, "Feb 2026": 0, "Mar 2026": 36, "total_views": 10119}, {"account": "northwestern.nil.store", "followers": 711, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 35976, "Jan 2026": 145, "Feb 2026": 0, "Mar 2026": 309, "total_views": 36430}, {"account": "olddominion.nil.store", "followers": 192, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 53, "total_views": 53}, {"account": "olemiss.nil.store", "followers": 749, "Sep 2025": 62441, "Oct 2025": 91544, "Nov 2025": 56998, "Dec 2025": 71504, "Jan 2026": 90813, "Feb 2026": 0, "Mar 2026": 128, "total_views": 373428}, {"account": "portlandstatenilstore", "followers": 10, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "purdue.nil.store", "followers": 6553, "Sep 2025": 184711, "Oct 2025": 799847, "Nov 2025": 569674, "Dec 2025": 345331, "Jan 2026": 379717, "Feb 2026": 669815, "Mar 2026": 1110442, "total_views": 4059537}, {"account": "ragincajuns.nil.store", "followers": 306, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 20, "Dec 2025": 632, "Jan 2026": 42, "Feb 2026": 0, "Mar 2026": 47, "total_views": 741}, {"account": "rice.nil.store", "followers": 91, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 20, "total_views": 20}, {"account": "rutgers.nil.store", "followers": 0, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 1144, "Dec 2025": 2588, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 3732}, {"account": "setonhallnilstore", "followers": 51, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 8, "Dec 2025": 0, "Jan 2026": 14, "Feb 2026": 0, "Mar 2026": 16, "total_views": 38}, {"account": "sfa.nil.store", "followers": 470, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 510, "total_views": 510}, {"account": "southcarolina.nil.store", "followers": 236, "Sep 2025": 0, "Oct 2025": 456, "Nov 2025": 0, "Dec 2025": 2387, "Jan 2026": 3611, "Feb 2026": 28085, "Mar 2026": 25580, "total_views": 60119}, {"account": "southdakota.nil.store", "followers": 378, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "southernmiss.nil.store", "followers": 14, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "stanford.nil.store", "followers": 291, "Sep 2025": 670, "Oct 2025": 0, "Nov 2025": 431, "Dec 2025": 196, "Jan 2026": 88, "Feb 2026": 391, "Mar 2026": 70, "total_views": 1846}, {"account": "stjohnsnilstore", "followers": 1610, "Sep 2025": 0, "Oct 2025": 29806, "Nov 2025": 115262, "Dec 2025": 24927, "Jan 2026": 17401, "Feb 2026": 37202, "Mar 2026": 145178, "total_views": 369776}, {"account": "syracuse.nil.store", "followers": 1762, "Sep 2025": 351898, "Oct 2025": 166403, "Nov 2025": 287164, "Dec 2025": 88844, "Jan 2026": 42213, "Feb 2026": 13053, "Mar 2026": 30267, "total_views": 979842}, {"account": "tcunilstore", "followers": 358, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 33, "Dec 2025": 325, "Jan 2026": 6729, "Feb 2026": 266, "Mar 2026": 1690, "total_views": 9043}, {"account": "temple.nil.store", "followers": 968, "Sep 2025": 43468, "Oct 2025": 102171, "Nov 2025": 58474, "Dec 2025": 82661, "Jan 2026": 127719, "Feb 2026": 41406, "Mar 2026": 16483, "total_views": 472382}, {"account": "tennessee.nil.store", "followers": 748, "Sep 2025": 8203, "Oct 2025": 80531, "Nov 2025": 60178, "Dec 2025": 20787, "Jan 2026": 14473, "Feb 2026": 29704, "Mar 2026": 15791, "total_views": 229667}, {"account": "texastechnilstore", "followers": 335, "Sep 2025": 38624, "Oct 2025": 0, "Nov 2025": 2276, "Dec 2025": 672, "Jan 2026": 15158, "Feb 2026": 18263, "Mar 2026": 6155, "total_views": 81148}, {"account": "the.nil.store", "followers": 1924, "Sep 2025": 205969, "Oct 2025": 139671, "Nov 2025": 168563, "Dec 2025": 81706, "Jan 2026": 23860, "Feb 2026": 30852, "Mar 2026": 36289, "total_views": 686910}, {"account": "toledo.nil.store", "followers": 0, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "towsonnilstore", "followers": 24, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 22, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 22}, {"account": "tulane.nil.store", "followers": 204, "Sep 2025": 7521, "Oct 2025": 30076, "Nov 2025": 122, "Dec 2025": 923, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 36, "total_views": 38678}, {"account": "tulsa.nil.store", "followers": 63, "Sep 2025": 2144, "Oct 2025": 0, "Nov 2025": 31, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 17, "total_views": 2192}, {"account": "ucdavis.nil.store", "followers": 600, "Sep 2025": 0, "Oct 2025": 885, "Nov 2025": 365, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 91, "total_views": 1341}, {"account": "ucf.nil.store", "followers": 21, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 10, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 10}, {"account": "ucla.nil.store", "followers": 1249, "Sep 2025": 46820, "Oct 2025": 86021, "Nov 2025": 46994, "Dec 2025": 99637, "Jan 2026": 79049, "Feb 2026": 65235, "Mar 2026": 466386, "total_views": 890142}, {"account": "uconn.nil.store", "followers": 9555, "Sep 2025": 992119, "Oct 2025": 1610070, "Nov 2025": 1268529, "Dec 2025": 547433, "Jan 2026": 464733, "Feb 2026": 1593154, "Mar 2026": 1091589, "total_views": 7567627}, {"account": "uncnilstore", "followers": 2124, "Sep 2025": 170313, "Oct 2025": 112283, "Nov 2025": 135470, "Dec 2025": 60950, "Jan 2026": 91439, "Feb 2026": 114835, "Mar 2026": 339719, "total_views": 1025009}, {"account": "uncpnilstore", "followers": 25, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "uncw.nil.store", "followers": 297, "Sep 2025": 1181, "Oct 2025": 0, "Nov 2025": 175, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 979, "Mar 2026": 78, "total_views": 2413}, {"account": "unlv.nil.store", "followers": 46, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "urban_champs", "followers": 155, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "usc.nil.store", "followers": 205, "Sep 2025": 8822, "Oct 2025": 19610, "Nov 2025": 12999, "Dec 2025": 1680, "Jan 2026": 362, "Feb 2026": 3355, "Mar 2026": 2929, "total_views": 49757}, {"account": "usf.nil.store", "followers": 593, "Sep 2025": 207635, "Oct 2025": 54551, "Nov 2025": 0, "Dec 2025": 532, "Jan 2026": 2980, "Feb 2026": 1393, "Mar 2026": 2818, "total_views": 269909}, {"account": "utah.nil.store", "followers": 486, "Sep 2025": 63118, "Oct 2025": 225893, "Nov 2025": 2629, "Dec 2025": 5503, "Jan 2026": 3188, "Feb 2026": 0, "Mar 2026": 96, "total_views": 300427}, {"account": "utahstate.nil.store", "followers": 143, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 47, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 1301, "total_views": 1348}, {"account": "valpo.nil.store", "followers": 276, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 230, "Dec 2025": 0, "Jan 2026": 98, "Feb 2026": 0, "Mar 2026": 81, "total_views": 409}, {"account": "virginianilstore", "followers": 248, "Sep 2025": 3300, "Oct 2025": 228, "Nov 2025": 72, "Dec 2025": 1089, "Jan 2026": 253, "Feb 2026": 1048, "Mar 2026": 179, "total_views": 6169}, {"account": "wakeforest.nil.store", "followers": 361, "Sep 2025": 1560, "Oct 2025": 2526, "Nov 2025": 3817, "Dec 2025": 5989, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 70, "total_views": 13962}, {"account": "washington.nil.store", "followers": 856, "Sep 2025": 23453, "Oct 2025": 16435, "Nov 2025": 23870, "Dec 2025": 7108, "Jan 2026": 9847, "Feb 2026": 5197, "Mar 2026": 9064, "total_views": 94974}, {"account": "wichitastate.nil.store", "followers": 437, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 163, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 87, "total_views": 250}, {"account": "winthrop.nil.store", "followers": 392, "Sep 2025": 0, "Oct 2025": 55368, "Nov 2025": 41165, "Dec 2025": 8153, "Jan 2026": 7058, "Feb 2026": 17321, "Mar 2026": 12639, "total_views": 141704}, {"account": "wisconsin.nil.store", "followers": 132, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 7402, "Mar 2026": 37378, "total_views": 44780}, {"account": "wku.nil.store", "followers": 1621, "Sep 2025": 363470, "Oct 2025": 362534, "Nov 2025": 173298, "Dec 2025": 72600, "Jan 2026": 33744, "Feb 2026": 60598, "Mar 2026": 27859, "total_views": 1094103}, {"account": "wvu.nil.store", "followers": 0, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 0, "total_views": 0}, {"account": "wvunilstore", "followers": 739, "Sep 2025": 976, "Oct 2025": 5524, "Nov 2025": 25689, "Dec 2025": 1335, "Jan 2026": 34059, "Feb 2026": 20369, "Mar 2026": 32210, "total_views": 120162}, {"account": "xavier.nil.store", "followers": 473, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 0, "Dec 2025": 4883, "Jan 2026": 0, "Feb 2026": 3139, "Mar 2026": 107, "total_views": 8129}, {"account": "youngstownstate.nil.store", "followers": 281, "Sep 2025": 0, "Oct 2025": 0, "Nov 2025": 63, "Dec 2025": 0, "Jan 2026": 0, "Feb 2026": 0, "Mar 2026": 61, "total_views": 124}];
+const MONTHS = ['Sep 2025','Oct 2025','Nov 2025','Dec 2025','Jan 2026','Feb 2026','Mar 2026'];
+const MONTH_LABELS = ['Sep 25','Oct 25','Nov 25','Dec 25','Jan 26','Feb 26','Mar 26'];
+
+// Column definitions: key, label, defaultDesc
+const COLS = [
+  { key: '__rank',      label: '#',          numeric: true,  bar: null },
+  { key: 'account',    label: 'Account',    numeric: false, bar: null },
+  { key: 'followers',  label: 'Followers',  numeric: true,  bar: 'orange' },
+  { key: 'total_views',label: 'Total Views',numeric: true,  bar: 'blue' },
+  { key: '__spark',    label: 'Trend',      numeric: false, bar: null },
+  ...MONTHS.map((m, i) => ({ key: m, label: MONTH_LABELS[i], numeric: true, bar: null }))
+];
+
+let sortKey = 'total_views';
+let sortDesc = true;
+let activeOnly = false;
+
+// Summary
+const totalFollowers = RAW.reduce((s,r) => s + r.followers, 0);
+const totalViews = RAW.reduce((s,r) => s + r.total_views, 0);
+const topByFollowers = RAW.slice().sort((a,b) => b.followers - a.followers)[0];
+const topByViews = RAW.slice().sort((a,b) => b.total_views - a.total_views)[0];
+const topByMarch = RAW.slice().sort((a,b) => b['Mar 2026'] - a['Mar 2026'])[0];
+
+function fmt(n) {
+  if (n >= 1000000) return (n/1000000).toFixed(1) + 'M';
+  if (n >= 1000) return (n/1000).toFixed(1) + 'K';
+  return n.toLocaleString();
+}
+
+document.getElementById('summaryBar').innerHTML = `
+  <div class="card"><div class="label">Total Followers</div><div class="value">${fmt(totalFollowers)}</div><div class="sub">across 130 accounts</div></div>
+  <div class="card"><div class="label">Total Views (7mo)</div><div class="value">${fmt(totalViews)}</div><div class="sub">Sep 2025 – Mar 2026</div></div>
+  <div class="card"><div class="label">Top by Followers</div><div class="value" style="font-size:16px">${topByFollowers.account}</div><div class="sub">${fmt(topByFollowers.followers)} followers</div></div>
+  <div class="card"><div class="label">Top by Total Views</div><div class="value" style="font-size:16px">${topByViews.account}</div><div class="sub">${fmt(topByViews.total_views)} views</div></div>
+  <div class="card"><div class="label">Top March Views</div><div class="value" style="font-size:16px">${topByMarch.account}</div><div class="sub">${fmt(topByMarch['Mar 2026'])} views</div></div>
+`;
+
+// Build header
+function buildHeader() {
+  const tr = document.createElement('tr');
+  COLS.forEach(col => {
+    const th = document.createElement('th');
+    if (col.key === '__rank' || col.key === '__spark') {
+      th.innerHTML = `${col.label}`;
+      if (col.key === '__rank') th.style.width = '40px';
+      if (col.key === '__spark') th.style.cursor = 'default';
+    } else {
+      th.innerHTML = `${col.label}<span class="sort-arrow"></span>`;
+      th.dataset.key = col.key;
+      th.addEventListener('click', () => {
+        if (sortKey === col.key) {
+          sortDesc = !sortDesc;
+        } else {
+          sortKey = col.key;
+          sortDesc = col.numeric !== false; // default desc for numbers, asc for text
+        }
+        render();
+      });
+    }
+    tr.appendChild(th);
+  });
+  document.getElementById('thead').innerHTML = '';
+  document.getElementById('thead').appendChild(tr);
+}
+
+function updateHeaderClasses() {
+  document.querySelectorAll('th[data-key]').forEach(th => {
+    th.classList.remove('sorted-asc', 'sorted-desc');
+    if (th.dataset.key === sortKey) {
+      th.classList.add(sortDesc ? 'sorted-desc' : 'sorted-asc');
+    }
+  });
+}
+
+const maxFollowers = Math.max(...RAW.map(r => r.followers));
+const maxViews = Math.max(...RAW.map(r => r.total_views));
+
+function toggleActive() {
+  activeOnly = !activeOnly;
+  document.getElementById('activeBtn').classList.toggle('active', activeOnly);
+  render();
+}
+
+function drawSparkline(canvas, values) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  const max = Math.max(...values, 1);
+  const pts = values.map((v, i) => [
+    (i / (values.length - 1)) * (w - 4) + 2,
+    h - 4 - (v / max) * (h - 8)
+  ]);
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  pts.slice(1).forEach(p => ctx.lineTo(p[0], p[1]));
+  ctx.strokeStyle = '#378ADD';
+  ctx.lineWidth = 1.8;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+}
+
+function render() {
+  const q = document.getElementById('search').value.toLowerCase();
+  let rows = RAW.filter(r => r.account.toLowerCase().includes(q));
+  if (activeOnly) rows = rows.filter(r => r.total_views > 0 || r.followers > 0);
+
+  rows.sort((a, b) => {
+    let av = a[sortKey], bv = b[sortKey];
+    if (typeof av === 'string') {
+      return sortDesc ? bv.localeCompare(av) : av.localeCompare(bv);
+    }
+    return sortDesc ? bv - av : av - bv;
+  });
+
+  document.getElementById('countLabel').textContent = `${rows.length} accounts`;
+  updateHeaderClasses();
+
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+
+  rows.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    const monthVals = MONTHS.map(m => r[m] || 0);
+    const fBarW = Math.round((r.followers / maxFollowers) * 80);
+    const vBarW = Math.round((r.total_views / maxViews) * 80);
+
+    const monthCells = monthVals.map(v =>
+      `<td class="month-col ${v===0?'zero':''}">${v===0?'—':fmt(v)}</td>`
+    ).join('');
+
+    tr.innerHTML = `
+      <td class="rank">${i+1}</td>
+      <td class="acct-name">${r.account}</td>
+      <td>
+        <div class="metric-bar-wrap">
+          <div class="metric-bar bar-followers" style="width:${fBarW}px"></div>
+          <span class="metric-val">${fmt(r.followers)}</span>
+        </div>
+      </td>
+      <td>
+        <div class="metric-bar-wrap">
+          <div class="metric-bar bar-views" style="width:${vBarW}px"></div>
+          <span class="metric-val">${fmt(r.total_views)}</span>
+        </div>
+      </td>
+      <td class="sparkline-cell"><canvas class="spark" width="96" height="28"></canvas></td>
+      ${monthCells}
+    `;
+    tbody.appendChild(tr);
+    drawSparkline(tr.querySelector('canvas.spark'), monthVals);
+  });
+}
+
+buildHeader();
+render();
+</script>
+</body>
+</html>
